@@ -4,6 +4,29 @@ import math
 
 from IO_decoder import IODecoder
 
+def crc16_ibm_from_hex(hex_string: str) -> int:
+    """
+    Calculate CRC-16/IBM over hex-encoded data.
+
+    :param hex_string: Hex string (e.g. "01020304")
+    :return: CRC value as integer
+    """
+    data = bytes.fromhex(hex_string)
+
+    crc = 0x0000
+    poly = 0xA001  # reflected 0x8005
+
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            if crc & 0x0001:
+                crc = (crc >> 1) ^ poly
+            else:
+                crc >>= 1
+            crc &= 0xFFFF
+
+    return crc
+
 io  = IODecoder()
 class avlDecoder():
     def __init__(self):
@@ -41,6 +64,15 @@ class avlDecoder():
         self.first_io_start= 20                                                  # first io starting pos
         self.first_io_end  = math.ceil(self.total_io_size/ self.no_record_e)     # end pos for first io entry
         
+        calc_crc = crc16_ibm_from_hex(data[16:-8])
+        if self.crc_16 != calc_crc:
+            raise ValueError(
+                f"CRC mismatch:\n"
+                f"  data       = {data}\n"
+                f"  calculated = 0x{calc_crc:04X}\n"
+                f"  expected   = 0x{self.crc_16:04X}\n"
+                f"  trailer    = {data[-8:]}"
+            )
 
         if(self.codecid == 8 and (self.no_record_i == self.no_record_e)):
             # record_entries     = data[20:-10]                                    # entry data
